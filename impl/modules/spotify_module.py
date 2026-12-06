@@ -8,6 +8,7 @@ class SpotifyModule:
         self.invalid = False
         self._playback_lock = threading.Lock()
         self._current_playback = None
+        self._last_playback_error = None
         
         if config != None and 'Spotify' in config and 'client_id' in config['Spotify'] \
             and 'client_secret' in config['Spotify'] and 'redirect_uri' in config['Spotify']:
@@ -23,7 +24,7 @@ class SpotifyModule:
 
                     scope = "user-read-currently-playing, user-read-playback-state, user-modify-playback-state"
                     self.auth_manager = spotipy.SpotifyOAuth(scope=scope)
-                    print(self.auth_manager.get_authorize_url())
+                    print("[Spotify] Authorize URL: " + self.auth_manager.get_authorize_url(), flush=True)
                     self.sp = spotipy.Spotify(auth_manager=self.auth_manager, requests_timeout=10)
                     self.isPlaying = False
                     threading.Thread(target=self._pollPlayback, daemon=True).start()
@@ -57,6 +58,7 @@ class SpotifyModule:
 
         try:
             track = self.sp.current_user_playing_track()
+            self._last_playback_error = None
             if (track != None):
                 if (track['item'] is None):
                     artist = None
@@ -73,7 +75,10 @@ class SpotifyModule:
             else:
                 return None
         except Exception as e:
-            print(e)
+            message = str(e) or e.__class__.__name__
+            if message != self._last_playback_error:
+                print("[Spotify] Playback poll failed: " + message, flush=True)
+                self._last_playback_error = message
             return None
     
     def resume_playback(self):
