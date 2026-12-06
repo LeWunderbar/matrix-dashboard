@@ -4,11 +4,11 @@ from InputStatus import InputStatusEnum
 
 
 STATE_ROWS = (
-    (2, "CRIT", (255, 0, 0)),
-    (1, "WARN", (255, 190, 0)),
-    (0, "OK", (0, 220, 0)),
+    (2, (255, 0, 0)),
+    (1, (255, 190, 0)),
+    (0, (0, 220, 0)),
 )
-LOCATIONS = (("cloud", "CLOUD"), ("prem", "PREM"), ("colo", "COLO"))
+COLUMNS = (("all", "ALL"), ("prem", "PR"), ("colo", "CO"), ("cloud", "EX"))
 
 
 class CheckmkScreen:
@@ -37,19 +37,21 @@ class CheckmkScreen:
             draw.text((self.canvas_width - 15, 0), status, fill=(255, 0, 0), font=self.font)
 
         grid_color = (45, 45, 45)
-        for x in (17, 33, 49):
+        column_bounds = tuple(
+            (index * self.canvas_width // 4, (index + 1) * self.canvas_width // 4 - 1)
+            for index in range(4)
+        )
+        for x in (self.canvas_width // 4 - 1, self.canvas_width // 2 - 1, 3 * self.canvas_width // 4 - 1):
             draw.line((x, 6, x, self.canvas_height - 1), fill=grid_color)
         for y in (6, 13, 19, 25):
             draw.line((0, y, self.canvas_width - 1, y), fill=grid_color)
 
-        column_bounds = ((18, 32), (34, 48), (50, self.canvas_width - 1))
-        for (location, label), (left, right) in zip(LOCATIONS, column_bounds):
+        for (column, label), (left, right) in zip(COLUMNS, column_bounds):
             self._draw_centered(draw, label, left, right, 7, (230, 255, 255))
 
-        for y, (state, label, color) in zip((14, 20, 26), STATE_ROWS):
-            draw.text((1, y), label, fill=color, font=self.font)
-            for (location, _), (left, right) in zip(LOCATIONS, column_bounds):
-                value = str(counts.get(state, {}).get(location, 0))
+        for y, (state, color) in zip((14, 20, 26), STATE_ROWS):
+            for (column, _), (left, right) in zip(COLUMNS, column_bounds):
+                value = str(counts.get(state, {}).get(column, 0))
                 self._draw_centered(draw, value, left, right, y, color)
 
         if not isHorizontal:

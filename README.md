@@ -57,7 +57,7 @@ Check the original video or forked repo documentation for instructions on settin
 
 ### Checkmk status app
 
-The Checkmk app displays unacknowledged critical and warning services that are not in scheduled downtime, plus all OK services. It groups them by the host label `location:cloud`, `location:prem`, or `location:colo`.
+The Checkmk app displays counts for unacknowledged critical and warning services that are not in scheduled downtime, plus all OK services. The columns are `ALL` (every host, including hosts without a location label), `PR` (`location:prem`), `CO` (`location:colo`), and `EX` (`location:cloud`). Row colors indicate critical (red), warning (yellow), and OK (green).
 
 In `config.ini`, set `[CheckMK] site_url` to your Checkmk site URL (for example, `https://checkmk.example.com/mysite`), then provide an automation user's `username` and `automation_secret`. The account must be allowed to read monitored services and host configuration. Set `verify_ssl = False` only if you intentionally use a TLS certificate that the dashboard host cannot verify. Set `checkmk = True` in `[Apps]` to enable the app. It refreshes every 60 seconds by default; `refresh_interval` can be adjusted (minimum 10 seconds).
 

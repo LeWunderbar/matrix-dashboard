@@ -5,13 +5,14 @@ import requests
 
 
 LOCATIONS = ("cloud", "prem", "colo")
+COUNT_COLUMNS = ("all",) + LOCATIONS
 SERVICE_STATES = (2, 1, 0)
 STATE_NAMES = {"OK": 0, "WARN": 1, "WARNING": 1, "CRIT": 2, "CRITICAL": 2, "UNKNOWN": 3}
 SERVICE_COLUMNS = ("host_name", "state", "acknowledged", "scheduled_downtime_depth")
 
 
 def empty_counts():
-    return {state: {location: 0 for location in LOCATIONS} for state in SERVICE_STATES}
+    return {state: {column: 0 for column in COUNT_COLUMNS} for state in SERVICE_STATES}
 
 
 def _extensions(item):
@@ -135,10 +136,6 @@ def aggregate_service_counts(host_records, service_records):
         if state not in counts:
             continue
 
-        location = _service_location(service, host_locations)
-        if location is None:
-            continue
-
         if state != 0:
             acknowledged = extensions.get("acknowledged", service.get("acknowledged"))
             downtime = extensions.get(
@@ -148,7 +145,10 @@ def aggregate_service_counts(host_records, service_records):
             if _as_bool(acknowledged) or _as_bool(downtime):
                 continue
 
-        counts[state][location] += 1
+        counts[state]["all"] += 1
+        location = _service_location(service, host_locations)
+        if location is not None:
+            counts[state][location] += 1
     return counts
 
 

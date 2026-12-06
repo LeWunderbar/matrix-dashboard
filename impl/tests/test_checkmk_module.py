@@ -27,10 +27,13 @@ class CheckmkAggregationTests(unittest.TestCase):
         counts = aggregate_service_counts(hosts, services)
 
         self.assertEqual(counts[1]["prem"], 1)
+        self.assertEqual(counts[1]["all"], 1)
         self.assertEqual(counts[2]["prem"], 0)
         self.assertEqual(counts[2]["cloud"], 0)
+        self.assertEqual(counts[2]["all"], 1)
         self.assertEqual(counts[0]["cloud"], 1)
         self.assertEqual(counts[0]["prem"], 0)
+        self.assertEqual(counts[0]["all"], 1)
 
     def test_counts_services_using_inherited_effective_host_labels(self):
         hosts = [
@@ -56,14 +59,28 @@ class CheckmkAggregationTests(unittest.TestCase):
         counts = aggregate_service_counts(hosts, services)
 
         self.assertEqual(counts[2]["colo"], 1)
+        self.assertEqual(counts[2]["all"], 1)
+
+    def test_all_counts_services_without_a_location_label(self):
+        services = [
+            {"extensions": {"host_name": "unlabelled", "state": 1, "acknowledged": 0,
+                            "scheduled_downtime_depth": 0}},
+        ]
+
+        counts = aggregate_service_counts([], services)
+
+        self.assertEqual(counts[1]["all"], 1)
+        self.assertEqual(counts[1]["cloud"], 0)
+        self.assertEqual(counts[1]["prem"], 0)
+        self.assertEqual(counts[1]["colo"], 0)
 
     def test_empty_counts_include_all_states_and_locations(self):
         self.assertEqual(
             empty_counts(),
             {
-                2: {"cloud": 0, "prem": 0, "colo": 0},
-                1: {"cloud": 0, "prem": 0, "colo": 0},
-                0: {"cloud": 0, "prem": 0, "colo": 0},
+                2: {"all": 0, "cloud": 0, "prem": 0, "colo": 0},
+                1: {"all": 0, "cloud": 0, "prem": 0, "colo": 0},
+                0: {"all": 0, "cloud": 0, "prem": 0, "colo": 0},
             },
         )
 

@@ -14,9 +14,9 @@ class CheckmkAppTests(unittest.TestCase):
             def get_snapshot(self):
                 return (
                     {
-                        2: {"cloud": 1, "prem": 0, "colo": 0},
-                        1: {"cloud": 0, "prem": 2, "colo": 0},
-                        0: {"cloud": 4, "prem": 5, "colo": 6},
+                        2: {"all": 1, "cloud": 1, "prem": 0, "colo": 0},
+                        1: {"all": 2, "cloud": 0, "prem": 2, "colo": 0},
+                        0: {"all": 15, "cloud": 4, "prem": 5, "colo": 6},
                     },
                     None,
                 )
