@@ -70,9 +70,10 @@ class SpotifyScreen:
                 self.artist_animation_cnt = 0
             if self.current_art_url != art_url:
                 self.current_art_url = art_url
-                self.current_art_img = None
                 if art_url:
                     Thread(target=self._loadAlbumArt, args=(art_url,), daemon=True).start()
+                else:
+                    self.current_art_img = None
 
             frame = Image.new("RGB", (self.canvas_width, self.canvas_height), (0,0,0))
             draw = ImageDraw.Draw(frame)

@@ -1,6 +1,7 @@
 import configparser
 from io import BytesIO
 import threading
+import time
 import unittest
 from unittest.mock import Mock, patch
 
@@ -56,6 +57,42 @@ class SpotifyPlayerTests(unittest.TestCase):
         self.assertTrue(rendered_before_download)
         self.assertTrue(fetch_finished.wait(1))
         self.assertEqual(result[0].size, (64, 32))
+
+    def test_old_album_art_stays_visible_until_new_art_loads(self):
+        started = threading.Event()
+        release = threading.Event()
+        art_bytes = BytesIO()
+        Image.new("RGB", (2, 2), (10, 20, 30)).save(art_bytes, format="PNG")
+
+        class SpotifyStub:
+            def getCurrentPlayback(self):
+                return ("Artist", "New Track", "https://example.test/new-art", True, 100, 1000)
+
+        def fetch_art(*args, **kwargs):
+            started.set()
+            release.wait()
+            response = Mock()
+            response.content = art_bytes.getvalue()
+            return response
+
+        screen = SpotifyScreen(self.config, {"spotify": SpotifyStub()}, {})
+        screen.current_art_url = "https://example.test/old-art"
+        screen.current_art_img = Image.new("RGB", (32, 32), (200, 0, 0))
+
+        try:
+            with patch("apps_v2.spotify_player.requests.get", side_effect=fetch_art):
+                frame = screen.generate(True, InputStatusEnum.NOTHING)
+                self.assertTrue(started.wait(1))
+                self.assertEqual(frame.getpixel((1, 1)), (200, 0, 0))
+                release.set()
+
+                for _ in range(100):
+                    if screen.current_art_img.getpixel((1, 1)) == (10, 20, 30):
+                        break
+                    time.sleep(0.01)
+                self.assertEqual(screen.current_art_img.getpixel((1, 1)), (10, 20, 30))
+        finally:
+            release.set()
 
     def test_playback_control_does_not_block_render(self):
         started = threading.Event()
