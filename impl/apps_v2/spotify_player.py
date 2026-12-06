@@ -1,7 +1,7 @@
-import numpy as np
 from PIL import Image, ImageFont, ImageDraw
 import requests
 from io import BytesIO
+from threading import Thread
 from InputStatus import InputStatusEnum
 from ast import literal_eval
 
@@ -47,17 +47,17 @@ class SpotifyScreen:
         else:
             if (inputStatus is InputStatusEnum.SINGLE_PRESS):
                 if self.is_playing:
-                    spotify_module.pause_playback()
+                    self._runControlAction(spotify_module.pause_playback)
                 else:
-                    spotify_module.resume_playback()
+                    self._runControlAction(spotify_module.resume_playback)
             elif (inputStatus is InputStatusEnum.DOUBLE_PRESS):
-                spotify_module.next_track()
+                self._runControlAction(spotify_module.next_track)
             elif (inputStatus is InputStatusEnum.TRIPLE_PRESS):
-                spotify_module.previous_track()
+                self._runControlAction(spotify_module.previous_track)
             elif (inputStatus is InputStatusEnum.ENCODER_INCREASE and self.is_playing):
-                spotify_module.increase_volume()
+                self._runControlAction(spotify_module.increase_volume)
             elif (inputStatus is InputStatusEnum.ENCODER_DECREASE and self.is_playing):
-                spotify_module.decrease_volume()
+                self._runControlAction(spotify_module.decrease_volume)
 
         response = spotify_module.getCurrentPlayback()
         if response is not None:
@@ -70,10 +70,9 @@ class SpotifyScreen:
                 self.artist_animation_cnt = 0
             if self.current_art_url != art_url:
                 self.current_art_url = art_url
-
-                response = requests.get(self.current_art_url)
-                img = Image.open(BytesIO(response.content))
-                self.current_art_img = img.resize((self.canvas_height, self.canvas_height), resample=Image.LANCZOS)
+                self.current_art_img = None
+                if art_url:
+                    Thread(target=self._loadAlbumArt, args=(art_url,), daemon=True).start()
 
             frame = Image.new("RGB", (self.canvas_width, self.canvas_height), (0,0,0))
             draw = ImageDraw.Draw(frame)
@@ -81,22 +80,22 @@ class SpotifyScreen:
             draw.line((38,15,58,15), fill=(100,100,100))
             draw.line((38,15,38+round(((progress_ms / duration_ms) * 100) // 5),15), fill=(180,180,180))
 
-            title_len = self.font.getsize(self.current_title)[0]
+            title_len = textWidth(self.font, self.current_title)
             if title_len > 31:
                 spacer = "   "
                 draw.text((34-self.title_animation_cnt, 0), self.current_title + spacer + self.current_title, self.title_color, font = self.font)
                 self.title_animation_cnt += 1
-                if self.title_animation_cnt == self.font.getsize(self.current_title + spacer)[0]:
+                if self.title_animation_cnt >= textWidth(self.font, self.current_title + spacer):
                     self.title_animation_cnt = 0
             else:
                 draw.text((34-self.title_animation_cnt, 0), self.current_title, self.title_color, font = self.font)
 
-            artist_len = self.font.getsize(self.current_artist)[0]
+            artist_len = textWidth(self.font, self.current_artist)
             if artist_len > 31:
                 spacer = "     "
                 draw.text((34-self.artist_animation_cnt, 7), self.current_artist + spacer + self.current_artist, self.artist_color, font = self.font)
                 self.artist_animation_cnt += 1
-                if self.artist_animation_cnt == self.font.getsize(self.current_artist + spacer)[0]:
+                if self.artist_animation_cnt >= textWidth(self.font, self.current_artist + spacer):
                     self.artist_animation_cnt = 0
             else:
                 draw.text((34-self.artist_animation_cnt, 7), self.current_artist, self.artist_color, font = self.font)
@@ -120,6 +119,32 @@ class SpotifyScreen:
             draw.text((0,10), "Currently Active", self.title_color, font = self.font)
 
             return frame
+
+    def _runControlAction(self, action):
+        Thread(target=action, daemon=True).start()
+
+    def _loadAlbumArt(self, art_url):
+        try:
+            response = requests.get(art_url, timeout=5)
+            response.raise_for_status()
+            with Image.open(BytesIO(response.content)) as image:
+                album_art = image.convert("RGB").resize(
+                    (self.canvas_height, self.canvas_height),
+                    resample=Image.LANCZOS,
+                )
+        except (requests.RequestException, OSError, ValueError) as error:
+            print("[Spotify Screen] Album art fetch failed: " + str(error))
+            return
+
+        if self.current_art_url == art_url:
+            self.current_art_img = album_art
+
+
+def textWidth(font, text):
+    if hasattr(font, "getlength"):
+        return font.getlength(text)
+    return font.getsize(text)[0]
+
 
 def drawPlayPause(draw, control_mode, is_playing, color):
     if control_mode:

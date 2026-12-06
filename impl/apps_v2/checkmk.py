@@ -31,7 +31,7 @@ class CheckmkScreen:
         draw = ImageDraw.Draw(frame)
         counts, error = self.modules["checkmk"].get_snapshot()
 
-        draw.text((1, 0), "CHECKMK", fill=(230, 255, 255), font=self.font)
+        draw.text((1, 0), "CheckMK", fill=(230, 255, 255), font=self.font)
         if error:
             status = "SETUP" if error == "Checkmk is not configured" else "ERR"
             draw.text((self.canvas_width - 15, 0), status, fill=(255, 0, 0), font=self.font)

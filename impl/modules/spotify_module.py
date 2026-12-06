@@ -1,9 +1,13 @@
 import spotipy
 import os
+import threading
+import time
 
 class SpotifyModule:
     def __init__(self, config):
         self.invalid = False
+        self._playback_lock = threading.Lock()
+        self._current_playback = None
         
         if config != None and 'Spotify' in config and 'client_id' in config['Spotify'] \
             and 'client_secret' in config['Spotify'] and 'redirect_uri' in config['Spotify']:
@@ -22,6 +26,7 @@ class SpotifyModule:
                     print(self.auth_manager.get_authorize_url())
                     self.sp = spotipy.Spotify(auth_manager=self.auth_manager, requests_timeout=10)
                     self.isPlaying = False
+                    threading.Thread(target=self._pollPlayback, daemon=True).start()
                 except Exception as e:
                     print(e)
                     self.invalid = True
@@ -36,6 +41,17 @@ class SpotifyModule:
         return self.invalid
 
     def getCurrentPlayback(self):
+        with self._playback_lock:
+            return self._current_playback
+
+    def _pollPlayback(self):
+        while True:
+            playback = self._fetchCurrentPlayback()
+            with self._playback_lock:
+                self._current_playback = playback
+            time.sleep(2)
+
+    def _fetchCurrentPlayback(self):
         if self.invalid:
             return None
 
