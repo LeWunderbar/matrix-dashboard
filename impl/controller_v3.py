@@ -21,8 +21,8 @@ from PIL import Image
 
 import select
 
-from apps_v2 import main_screen, notion_v2, subcount, gif_viewer, weather, life, spotify_player
-from modules import weather_module, notification_module, spotify_module
+from apps_v2 import main_screen, notion_v2, subcount, gif_viewer, weather, life, spotify_player, checkmk
+from modules import weather_module, notification_module, spotify_module, checkmk_module
 
 sw = 13   # rotary encoder’s push-button
 enc_A = 5 # otary encoder’s "A" (CLK)
@@ -92,17 +92,18 @@ def main():
     modules =   {
                     'weather' : weather_module.WeatherModule(config),
                     'notifications' : notification_module.NotificationModule(config),
-                    'spotify' : spotify_module.SpotifyModule(config)
+                    'spotify' : spotify_module.SpotifyModule(config),
+                    'checkmk' : checkmk_module.CheckmkModule(config)
                 }
 
     # Read enabled apps from config
     enabled_apps = {}
     if config.has_section('Apps'):
-        for app_name in ['main_screen', 'spotify', 'notion_v2', 'weather', 'subcount', 'gif_viewer', 'life']:
+        for app_name in ['main_screen', 'spotify', 'notion_v2', 'weather', 'subcount', 'gif_viewer', 'life', 'checkmk']:
             enabled_apps[app_name] = config.getboolean('Apps', app_name, fallback=True)
     else:
         # fallback: enable all if section missing
-        enabled_apps = {k: True for k in ['main_screen', 'spotify', 'notion_v2', 'weather', 'subcount', 'gif_viewer', 'life']}
+        enabled_apps = {k: True for k in ['main_screen', 'spotify', 'notion_v2', 'weather', 'subcount', 'gif_viewer', 'life', 'checkmk']}
 
     app_list = []
     if enabled_apps['main_screen']:
@@ -119,6 +120,8 @@ def main():
         app_list.append(gif_viewer.GifScreen(config, modules, callbacks))
     if enabled_apps['life']:
         app_list.append(life.GameOfLifeScreen(config, modules, callbacks))
+    if enabled_apps['checkmk']:
+        app_list.append(checkmk.CheckmkScreen(config, modules, callbacks))
 
     currentdir = os.path.dirname(os.path.abspath(inspect.getfile(inspect.currentframe())))
     parentdir = os.path.dirname(currentdir)
