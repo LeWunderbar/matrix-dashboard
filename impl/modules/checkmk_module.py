@@ -8,7 +8,13 @@ LOCATIONS = ("cloud", "prem", "colo")
 COUNT_COLUMNS = ("all",) + LOCATIONS
 SERVICE_STATES = (2, 1, 0)
 STATE_NAMES = {"OK": 0, "WARN": 1, "WARNING": 1, "CRIT": 2, "CRITICAL": 2, "UNKNOWN": 3}
-SERVICE_COLUMNS = ("host_name", "state", "acknowledged", "scheduled_downtime_depth")
+SERVICE_COLUMNS = (
+    "host_name",
+    "state",
+    "acknowledged",
+    "scheduled_downtime_depth",
+    "host_labels",
+)
 
 
 def empty_counts():
@@ -44,31 +50,59 @@ def _next_page(payload, response):
     return next_link.get("url")
 
 
+def _location_from_label(label):
+    if not isinstance(label, str):
+        return None
+    key, separator, value = label.strip().partition(":")
+    if separator and key.rsplit("/", 1)[-1].strip().lower() == "location":
+        location = value.strip().lower()
+        if location in LOCATIONS:
+            return location
+    return None
+
+
 def _label_location(labels):
+    if isinstance(labels, str):
+        return _location_from_label(labels)
+
     if isinstance(labels, dict):
         for name, value in labels.items():
-            if str(name).split("/")[-1].lower() == "location":
-                location = str(value).lower()
+            location = _location_from_label(str(name))
+            if location is not None:
+                return location
+
+            if str(name).split("/")[-1].strip().lower() == "location":
+                location = _location_from_label(value)
+                if location is None:
+                    location = str(value).strip().lower()
                 if location in LOCATIONS:
                     return location
+            location = _location_from_label(value)
+            if location is not None:
+                return location
         return None
 
     if isinstance(labels, (list, tuple)):
         for label in labels:
             if isinstance(label, str):
-                key, separator, value = label.partition(":")
-                if separator and key.split("/")[-1].lower() == "location":
-                    location = value.lower()
-                    if location in LOCATIONS:
-                        return location
+                location = _location_from_label(label)
+                if location is not None:
+                    return location
             elif isinstance(label, dict):
                 location = _label_location(label)
                 if location is not None:
                     return location
                 name = label.get("id", label.get("name", label.get("key")))
                 value = label.get("value")
-                if str(name).split("/")[-1].lower() == "location" and str(value).lower() in LOCATIONS:
-                    return str(value).lower()
+                location = _location_from_label(name)
+                if location is not None:
+                    return location
+                if str(name).split("/")[-1].strip().lower() == "location":
+                    location = _location_from_label(value)
+                    if location is None:
+                        location = str(value).strip().lower()
+                    if location in LOCATIONS:
+                        return location
     return None
 
 

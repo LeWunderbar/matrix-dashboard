@@ -61,6 +61,51 @@ class CheckmkAggregationTests(unittest.TestCase):
         self.assertEqual(counts[2]["colo"], 1)
         self.assertEqual(counts[2]["all"], 1)
 
+    def test_counts_services_when_label_is_encoded_as_location_value(self):
+        hosts = [
+            {
+                "id": "prem-host",
+                "extensions": {
+                    "attributes": {"labels": {"location:prem": True}},
+                },
+            },
+            {
+                "id": "cloud-host",
+                "extensions": {
+                    "attributes": {"labels": ["location:cloud"]},
+                },
+            },
+        ]
+        services = [
+            {"extensions": {"host_name": "prem-host", "state": 1}},
+            {"extensions": {"host_name": "cloud-host", "state": 2}},
+        ]
+
+        counts = aggregate_service_counts(hosts, services)
+
+        self.assertEqual(counts[1]["prem"], 1)
+        self.assertEqual(counts[2]["cloud"], 1)
+        self.assertEqual(counts[1]["all"], 1)
+        self.assertEqual(counts[2]["all"], 1)
+
+    def test_prefers_location_from_service_host_labels(self):
+        services = [
+            {
+                "extensions": {
+                    "host_name": "prem-host",
+                    "host_labels": {"location": "prem"},
+                    "state": 1,
+                    "acknowledged": 0,
+                    "scheduled_downtime_depth": 0,
+                }
+            }
+        ]
+
+        counts = aggregate_service_counts([], services)
+
+        self.assertEqual(counts[1]["prem"], 1)
+        self.assertEqual(counts[1]["all"], 1)
+
     def test_all_counts_services_without_a_location_label(self):
         services = [
             {"extensions": {"host_name": "unlabelled", "state": 1, "acknowledged": 0,
