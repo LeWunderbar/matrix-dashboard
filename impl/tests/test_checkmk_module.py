@@ -82,6 +82,40 @@ class CheckmkAggregationTests(unittest.TestCase):
 
         get_collection.assert_called_once_with("domain-types/service/collections/all")
 
+    def test_collection_get_does_not_send_unsupported_page_size_parameter(self):
+        config = configparser.ConfigParser()
+        config["CheckMK"] = {
+            "site_url": "https://checkmk.example.com/mysite",
+            "username": "dashboard",
+            "automation_secret": "secret",
+        }
+        response = Mock()
+        response.status_code = 200
+        response.json.return_value = {"value": []}
+        response.links = {}
+
+        with patch.object(CheckmkModule, "_poll"), patch(
+            "modules.checkmk_module.requests.get", return_value=response
+        ) as get:
+            module = CheckmkModule(config)
+            self.assertEqual(
+                module._get_collection("domain-types/host_config/collections/all"),
+                [],
+            )
+
+        self.assertNotIn("params", get.call_args.kwargs)
+
+    def test_http_errors_include_checkmk_response_body(self):
+        import requests
+
+        response = Mock()
+        response.raise_for_status.side_effect = requests.HTTPError("400 Client Error")
+        response.text = '{"title":"Invalid parameter"}'
+        response.request = Mock()
+
+        with self.assertRaisesRegex(requests.HTTPError, "Invalid parameter"):
+            CheckmkModule._raise_for_status(response)
+
 
 if __name__ == "__main__":
     unittest.main()

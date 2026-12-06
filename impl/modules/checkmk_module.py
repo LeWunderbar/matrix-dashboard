@@ -187,11 +187,10 @@ class CheckmkModule:
             response = requests.get(
                 url,
                 headers=self._headers,
-                params={"page_size": 100} if url == urljoin(self._api_url, path) else None,
                 timeout=10,
                 verify=self._verify_ssl,
             )
-            response.raise_for_status()
+            self._raise_for_status(response)
             payload = response.json()
             records.extend(_records(payload))
             next_url = _next_page(payload, response)
@@ -220,8 +219,22 @@ class CheckmkModule:
         )
         if response.status_code in (404, 405):
             return self._get_collection("domain-types/service/collections/all")
-        response.raise_for_status()
+        self._raise_for_status(response)
         return _records(response.json())
+
+    @staticmethod
+    def _raise_for_status(response):
+        try:
+            response.raise_for_status()
+        except requests.HTTPError as error:
+            body = response.text.strip()
+            if body:
+                raise requests.HTTPError(
+                    f"{error}; Checkmk response: {body}",
+                    response=response,
+                    request=response.request,
+                ) from error
+            raise
 
     def _poll(self):
         while not self._stop_event.is_set():
