@@ -32,6 +32,31 @@ class CheckmkAggregationTests(unittest.TestCase):
         self.assertEqual(counts[0]["cloud"], 1)
         self.assertEqual(counts[0]["prem"], 0)
 
+    def test_counts_services_using_inherited_effective_host_labels(self):
+        hosts = [
+            {
+                "id": "colo-host",
+                "extensions": {
+                    "attributes": {"labels": {}},
+                    "effective_attributes": {"labels": {"location": "colo"}},
+                },
+            }
+        ]
+        services = [
+            {
+                "extensions": {
+                    "host_name": "colo-host",
+                    "state": 2,
+                    "acknowledged": 0,
+                    "scheduled_downtime_depth": 0,
+                }
+            }
+        ]
+
+        counts = aggregate_service_counts(hosts, services)
+
+        self.assertEqual(counts[2]["colo"], 1)
+
     def test_empty_counts_include_all_states_and_locations(self):
         self.assertEqual(
             empty_counts(),
@@ -82,7 +107,7 @@ class CheckmkAggregationTests(unittest.TestCase):
 
         get_collection.assert_called_once_with("domain-types/service/collections/all")
 
-    def test_collection_get_does_not_send_unsupported_page_size_parameter(self):
+    def test_host_collection_requests_effective_labels_without_page_size(self):
         config = configparser.ConfigParser()
         config["CheckMK"] = {
             "site_url": "https://checkmk.example.com/mysite",
@@ -99,11 +124,14 @@ class CheckmkAggregationTests(unittest.TestCase):
         ) as get:
             module = CheckmkModule(config)
             self.assertEqual(
-                module._get_collection("domain-types/host_config/collections/all"),
+                module._get_collection(
+                    "domain-types/host_config/collections/all",
+                    params={"effective_attributes": True},
+                ),
                 [],
             )
 
-        self.assertNotIn("params", get.call_args.kwargs)
+        self.assertEqual(get.call_args.kwargs["params"], {"effective_attributes": True})
 
     def test_http_errors_include_checkmk_response_body(self):
         import requests

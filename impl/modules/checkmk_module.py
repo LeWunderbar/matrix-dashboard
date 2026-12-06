@@ -74,10 +74,18 @@ def _label_location(labels):
 def _host_location(record):
     extensions = _extensions(record)
     attributes = extensions.get("attributes", {})
-    labels = extensions.get("host_labels", extensions.get("labels"))
-    if labels is None and isinstance(attributes, dict):
-        labels = attributes.get("labels")
-    return _label_location(labels)
+    effective_attributes = extensions.get("effective_attributes", {})
+
+    location = _label_location(extensions.get("host_labels", extensions.get("labels")))
+    if location is not None:
+        return location
+    if isinstance(effective_attributes, dict):
+        location = _label_location(effective_attributes.get("labels"))
+        if location is not None:
+            return location
+    if isinstance(attributes, dict):
+        return _label_location(attributes.get("labels"))
+    return None
 
 
 def _service_state(value):
@@ -173,7 +181,7 @@ class CheckmkModule:
             counts = {state: values.copy() for state, values in self._counts.items()}
             return counts, self._error
 
-    def _get_collection(self, path):
+    def _get_collection(self, path, params=None):
         url = urljoin(self._api_url, path)
         api_origin = urlsplit(self._api_url)
         records = []
@@ -187,6 +195,7 @@ class CheckmkModule:
             response = requests.get(
                 url,
                 headers=self._headers,
+                params=params if url == urljoin(self._api_url, path) else None,
                 timeout=10,
                 verify=self._verify_ssl,
             )
@@ -205,7 +214,10 @@ class CheckmkModule:
         return records
 
     def _fetch_counts(self):
-        hosts = self._get_collection("domain-types/host_config/collections/all")
+        hosts = self._get_collection(
+            "domain-types/host_config/collections/all",
+            params={"effective_attributes": True},
+        )
         services = self._get_service_collection()
         return aggregate_service_counts(hosts, services)
 
